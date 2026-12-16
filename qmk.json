@@ -13,8 +13,8 @@
             "splitkb/halcyon/elora/rev2",
             "solaris_hlc",
             {
-                "HLC_ENCODER": "1",
-                "TARGET": "splitkb_halcyon_elora_rev2_solaris_hlc_encoder"
+                "HLC_CIRQUE_TRACKPAD": "1",
+                "TARGET": "splitkb_halcyon_elora_rev2_solaris_hlc_trackpad"
             }
         ]
     ]
