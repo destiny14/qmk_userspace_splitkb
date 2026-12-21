@@ -8,7 +8,8 @@
 //   - restarts circular scroll detection mid-gesture (so scrolling never engages),
 //   - starts cursor glide from the jittery last delta (cursor "moves by itself").
 // QMK has no setting for this, so this file swaps in its own get_report that
-// debounces lift-off, only accepts taps that barely move, and drops glide.
+// debounces lift-off, only accepts taps that barely move, and
+// starts glide from the average of the last few movements, not the lift-off jitter.
 // Circular scroll still uses QMK's implementation, fed with the filtered data.
 
 #include <stdlib.h>
@@ -60,7 +61,43 @@
 #    define SOLARIS_TP_CLICK_MS 25
 #endif
 
+// Cursor glide (inertia after a flick).
+#ifndef SOLARIS_TP_GLIDE_ENABLE
+#    define SOLARIS_TP_GLIDE_ENABLE 1
+#endif
+// Minimum flick speed (px per sample) to start a glide. Raise if glides start too easily.
+#ifndef SOLARIS_TP_GLIDE_TRIGGER
+#    define SOLARIS_TP_GLIDE_TRIGGER 12
+#endif
+// Friction: higher stops the glide sooner (QMK default 102).
+#ifndef SOLARIS_TP_GLIDE_COEF
+#    define SOLARIS_TP_GLIDE_COEF 102
+#endif
+// Number of recent movement samples averaged to get the glide direction/speed.
+#define SOLARIS_TP_GLIDE_AVG 3
+
 extern const pointing_device_driver_t *pointing_device_driver;
+
+static cursor_glide_context_t glide = {.config = {.coef = SOLARIS_TP_GLIDE_COEF, .interval = 10, .trigger_px = SOLARIS_TP_GLIDE_TRIGGER}};
+static int16_t                hist_x[SOLARIS_TP_GLIDE_AVG], hist_y[SOLARIS_TP_GLIDE_AVG];
+static uint8_t                hist_n, hist_i;
+
+static void glide_hist_reset(void) {
+    hist_n = hist_i = 0;
+}
+
+static void glide_hist_push(int16_t dx, int16_t dy) {
+    hist_x[hist_i] = dx;
+    hist_y[hist_i] = dy;
+    hist_i         = (hist_i + 1) % SOLARIS_TP_GLIDE_AVG;
+    if (hist_n < SOLARIS_TP_GLIDE_AVG) hist_n++;
+    int32_t sx = 0, sy = 0;
+    for (uint8_t i = 0; i < hist_n; i++) {
+        sx += hist_x[i];
+        sy += hist_y[i];
+    }
+    cursor_glide_update(&glide, CONSTRAIN_HID_XY(sx / hist_n), CONSTRAIN_HID_XY(sy / hist_n), 1);
+}
 
 static struct {
     bool     touching;
@@ -82,6 +119,9 @@ static report_mouse_t solaris_tp_get_report(report_mouse_t mr) {
     }
     mr.buttons = pointing_device_handle_buttons(mr.buttons, tp.clicking, POINTING_DEVICE_BUTTON1);
     mr.x = mr.y = mr.h = mr.v = 0;
+
+    cursor_glide_t glide_report = {0};
+    if (SOLARIS_TP_GLIDE_ENABLE) glide_report = cursor_glide_check(&glide);
 
     pinnacle_data_t d = cirque_pinnacle_read_data();
 
@@ -107,9 +147,11 @@ static report_mouse_t solaris_tp_get_report(report_mouse_t mr) {
             pinnacle_data_t up = {.valid = true};
             report_mouse_t  dummy = {0};
             cirque_pinnacle_gestures(&dummy, up);
-            tp.touching = false;
+            tp.touching = false; // new touch below resets glide state too
         }
         if (!tp.touching) {
+            glide_hist_reset();
+            cursor_glide_update(&glide, 0, 0, 1); // finger down: stop any running glide
             tp.touching    = true;
             tp.have_last   = false;
             tp.scrolled    = false;
@@ -137,6 +179,9 @@ static report_mouse_t solaris_tp_get_report(report_mouse_t mr) {
                 if (!suppress && step <= SOLARIS_TP_MAX_STEP) {
                     mr.x = CONSTRAIN_HID_XY(dx);
                     mr.y = CONSTRAIN_HID_XY(dy);
+                    glide_hist_push(dx, dy);
+                } else {
+                    glide_hist_push(0, 0);
                 }
             }
         }
@@ -157,6 +202,22 @@ static report_mouse_t solaris_tp_get_report(report_mouse_t mr) {
             tp.click_timer = timer_read();
             mr.buttons     = pointing_device_handle_buttons(mr.buttons, true, POINTING_DEVICE_BUTTON1);
         }
+
+        // Glide: only after a cursor movement (not a scroll or tap). Movement
+        // samples only exist past the settle phase, so this uses real motion.
+        if (SOLARIS_TP_GLIDE_ENABLE && !tp.scrolled && hist_n > 0) {
+            cursor_glide_update(&glide, glide.status.dx0, glide.status.dy0, 0);
+            glide_report = cursor_glide_start(&glide);
+            if (glide_report.valid) {
+                mr.x = glide_report.dx;
+                mr.y = glide_report.dy;
+            }
+        } else {
+            cursor_glide_update(&glide, 0, 0, 0);
+        }
+    } else if (!tp.touching && glide_report.valid) {
+        mr.x = glide_report.dx;
+        mr.y = glide_report.dy;
     }
 
     return mr;
@@ -173,6 +234,7 @@ void solaris_trackpad_init(void) {
     // The sensor was already initialised by the stock driver (same init function);
     // from here on reports come from the filtered get_report above.
     cirque_pinnacle_enable_tap(false); // tap is handled here instead
+    cirque_pinnacle_enable_cursor_glide(false); // stock glide unused; glide is handled here
     cirque_pinnacle_configure_circular_scroll(SOLARIS_SCROLL_RING_PCT, SOLARIS_SCROLL_TRIGGER_PX, SOLARIS_SCROLL_TRIGGER_ANG, SOLARIS_SCROLL_WHEEL_CLICKS, false);
     pointing_device_driver = &solaris_tp_driver;
 }
