@@ -17,6 +17,10 @@ enum {
     TD_F12_SFTF21,
 };
 
+enum custom_keycodes {
+    DRG_SCR = SAFE_RANGE, // hold: trackpad movement scrolls instead of moving the cursor
+};
+
 // Aliases for readability
 #define WIN      DF(_WIN)
 #define MAC      DF(_MAC)
@@ -106,7 +110,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
  * |--------+------+------+------+------+------+-------------.  ,-------------+------+------+------+------+------+--------|
  * |  ____  |   Y  |   X  |   C  |   V  |   B  | F12TD|SFTF12|  |      |      |   N  |   M  |   ,  |   .  |   -  |  ____  |
  * `----------------------+------+------+------+------+------|  |------+------+------+------+------+----------------------'
- *                        |      | ALT+ |  SYM | Enter|      |  | Del  | Space|  NAV |  MEH | HYPER|
+ *                        |      | ALT+ |  SYM | Enter|Scroll|  | Del  | Space|  NAV |  MEH | HYPER|
  *                        |      | INS  |      |      |      |  |      |      |      |      |      |
  *                        `----------------------------------'  `----------------------------------'
  * ,-----------------------------------.                                              ,-----------------------------------.
@@ -118,7 +122,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      KC_TAB  , KC_Q  ,  KC_W   ,  KC_E  ,   KC_R ,   KC_T ,                                        KC_Y ,  KC_U ,  KC_I ,   KC_O ,  KC_P , KC_LBRC,
      KC_BSPC , LGUI_A,  LGALT_S,  LSFT_D,  LCTL_F,   KC_G ,                                        KC_H , RCTL_J, RSFT_K,  RALT_L,RGUI_OE, KC_QUOT,
      KC_NO   , KC_Z  ,  KC_X   ,  KC_C  ,   KC_V ,   KC_B , TD_F12S,SFT_F12,     KC_NO  , KC_NO  , KC_N ,  KC_M ,KC_COMM, KC_DOT ,KC_SLSH, KC_NO,
-                                  KC_NO , ALT_INS,    SYM , KC_ENT , KC_NO ,     KC_DEL , KC_SPC , NAV  , KC_MEH,KC_HYPR,
+                                  KC_NO , ALT_INS,    SYM , KC_ENT , DRG_SCR,    KC_DEL , KC_SPC , NAV  , KC_MEH,KC_HYPR,
      KC_MUTE, KC_NO,  KC_NO, KC_NO, KC_NO,                                                                KC_MUTE, KC_NO, KC_NO, KC_NO, KC_NO
     ),
 
@@ -134,7 +138,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
  * |--------+------+------+------+------+------+-------------.  ,-------------+------+------+------+------+------+--------|
  * |  ____  |   Y  |   X  |   C  |   V  |   B  | F12TD|SFTF12|  |      |      |   N  |   M  |   ,  |   .  |   -  |  ____  |
  * `----------------------+------+------+------+------+------|  |------+------+------+------+------+----------------------'
- *                        |      | ALT+ |SYMMAC| Enter|      |  | Del  | Space|  NAV |  MEH | HYPER|
+ *                        |      | ALT+ |SYMMAC| Enter|Scroll|  | Del  | Space|  NAV |  MEH | HYPER|
  *                        |      | INS  |      |      |      |  |      |      |      |      |      |
  *                        `----------------------------------'  `----------------------------------'
  * ,-----------------------------------.                                              ,-----------------------------------.
@@ -146,7 +150,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      KC_TAB  , KC_Q  ,  KC_W   ,  KC_E  ,   KC_R ,   KC_T ,                                        KC_Y ,  KC_U ,  KC_I ,   KC_O ,  KC_P , KC_LBRC,
      KC_BSPC , LCTL_A,  LGALT_S,  LSFT_D,  LGUI_F,   KC_G ,                                        KC_H , RGUI_J, RSFT_K,  RALT_L,RCTL_OE, KC_QUOT,
      KC_NO   , KC_Z  ,  KC_X   ,  KC_C  ,   KC_V ,   KC_B ,  TD_F12S , SFT_F12,      KC_NO  , KC_NO  , KC_N ,  KC_M ,KC_COMM, KC_DOT ,KC_SLSH, KC_NO,
-                                  KC_NO , ALT_INS, SYMMAC , KC_ENT , KC_NO ,      KC_DEL , KC_SPC , NAVMAC, KC_MEH,KC_HYPR,
+                                  KC_NO , ALT_INS, SYMMAC , KC_ENT , DRG_SCR,      KC_DEL , KC_SPC , NAVMAC, KC_MEH,KC_HYPR,
      KC_MUTE, KC_NO,  KC_NO, KC_NO, KC_NO,                                                                KC_MUTE, KC_NO, KC_NO, KC_NO, KC_NO
     ),
 
@@ -362,6 +366,45 @@ bool encoder_update_user(uint8_t index, bool clockwise) {
     return false;
 }
 #endif
+
+// ---- Drag scroll: hold DRG_SCR (left thumb) and move on the trackpad to scroll ----
+// Runs on the master (left half), so it is in both firmwares.
+static bool    drag_scrolling = false;
+static int16_t drag_acc_h, drag_acc_v;
+
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (keycode == DRG_SCR) {
+        drag_scrolling = record->event.pressed;
+        drag_acc_h = drag_acc_v = 0;
+        return false;
+    }
+    return true;
+}
+
+static report_mouse_t drag_scroll(report_mouse_t r) {
+    drag_acc_h += r.x;
+    drag_acc_v += r.y;
+    r.x = r.y = 0;
+    int16_t h = drag_acc_h / SOLARIS_DRAG_SCROLL_DIVISOR;
+    int16_t v = drag_acc_v / SOLARIS_DRAG_SCROLL_DIVISOR;
+    drag_acc_h -= h * SOLARIS_DRAG_SCROLL_DIVISOR;
+    drag_acc_v -= v * SOLARIS_DRAG_SCROLL_DIVISOR;
+#ifdef SOLARIS_DRAG_SCROLL_INVERT
+    h = -h;
+    v = -v;
+#endif
+    r.h += h;
+    r.v -= v; // finger up = scroll up
+    return r;
+}
+
+report_mouse_t pointing_device_task_combined_user(report_mouse_t left_report, report_mouse_t right_report) {
+    if (drag_scrolling) {
+        left_report  = drag_scroll(left_report);
+        right_report = drag_scroll(right_report);
+    }
+    return pointing_device_combine_reports(left_report, right_report);
+}
 
 #ifdef HLC_CIRQUE_TRACKPAD
 void solaris_trackpad_init(void); // trackpad.c

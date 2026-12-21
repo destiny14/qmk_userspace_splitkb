@@ -235,6 +235,7 @@ void solaris_trackpad_init(void) {
     // from here on reports come from the filtered get_report above.
     cirque_pinnacle_enable_tap(false); // tap is handled here instead
     cirque_pinnacle_enable_cursor_glide(false); // stock glide unused; glide is handled here
+    cirque_pinnacle_enable_circular_scroll(SOLARIS_TP_CIRCULAR_SCROLL);
     cirque_pinnacle_configure_circular_scroll(SOLARIS_SCROLL_RING_PCT, SOLARIS_SCROLL_TRIGGER_PX, SOLARIS_SCROLL_TRIGGER_ANG, SOLARIS_SCROLL_WHEEL_CLICKS, false);
     pointing_device_driver = &solaris_tp_driver;
 }

@@ -19,4 +19,11 @@
 #define SOLARIS_SCROLL_TRIGGER_ANG 9102 // 50 degrees (default)
 #define SOLARIS_SCROLL_WHEEL_CLICKS 18  // default 18
 
+// Circular edge scroll on the pad itself. 0 = off (use the DRG_SCR key instead).
+#define SOLARIS_TP_CIRCULAR_SCROLL 0
+
+// Drag scroll (hold DRG_SCR): trackpad px per scroll step. Lower = faster scrolling.
+// Define SOLARIS_DRAG_SCROLL_INVERT to flip the direction.
+#define SOLARIS_DRAG_SCROLL_DIVISOR 24
+
 // Touch filtering / tap tuning: see SOLARIS_TP_* in trackpad.c
