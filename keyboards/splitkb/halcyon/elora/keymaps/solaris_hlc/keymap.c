@@ -362,3 +362,16 @@ bool encoder_update_user(uint8_t index, bool clockwise) {
     return false;
 }
 #endif
+
+#ifdef HLC_CIRQUE_TRACKPAD
+#    include "drivers/sensors/cirque_pinnacle_gestures.h"
+
+void keyboard_post_init_user(void) {
+#    ifdef CIRQUE_PINNACLE_CIRCULAR_SCROLL_ENABLE
+    cirque_pinnacle_configure_circular_scroll(SOLARIS_SCROLL_RING_PCT, SOLARIS_SCROLL_TRIGGER_PX, SOLARIS_SCROLL_TRIGGER_ANG, SOLARIS_SCROLL_WHEEL_CLICKS, false);
+#    endif
+#    ifdef POINTING_DEVICE_GESTURES_CURSOR_GLIDE_ENABLE
+    cirque_pinnacle_configure_cursor_glide(SOLARIS_GLIDE_TRIGGER_PX);
+#    endif
+}
+#endif
