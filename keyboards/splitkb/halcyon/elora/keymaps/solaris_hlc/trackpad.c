@@ -19,6 +19,18 @@
 #ifndef SOLARIS_TP_LIFT_MS
 #    define SOLARIS_TP_LIFT_MS 40
 #endif
+// A dropout longer than GAP_MS after which the finger reappears more than
+// REANCHOR_PX away is treated as lift + new touch (pad is ~1024 px across).
+#ifndef SOLARIS_TP_GAP_MS
+#    define SOLARIS_TP_GAP_MS 15
+#endif
+#ifndef SOLARIS_TP_REANCHOR_PX
+#    define SOLARIS_TP_REANCHOR_PX 40
+#endif
+// Larger movement than this between two samples is treated as a glitch.
+#ifndef SOLARIS_TP_MAX_STEP
+#    define SOLARIS_TP_MAX_STEP 160
+#endif
 // Z (touch strength, 0-63) needed to start a touch / to keep one going.
 // 0 = accept anything the sensor reports as a touch. Raise if phantom touches occur.
 #ifndef SOLARIS_TP_Z_ON
@@ -33,6 +45,10 @@
 #endif
 // Tap-to-click: touch shorter than TAP_TERM ms that travelled less than TAP_MOVE px.
 // (Pad is ~1024 px across, so 48 px is ~1.6 mm.)
+// Set to 0 to disable tap-to-click entirely (use a mouse-button key instead).
+#ifndef SOLARIS_TP_TAP_ENABLE
+#    define SOLARIS_TP_TAP_ENABLE 1
+#endif
 #ifndef SOLARIS_TP_TAP_TERM
 #    define SOLARIS_TP_TAP_TERM 150
 #endif
@@ -82,6 +98,17 @@ static report_mouse_t solaris_tp_get_report(report_mouse_t mr) {
         cirque_pinnacle_scale_data(&d, scale, scale);
         if (d.zValue == 0) d.zValue = 1; // gestures treat z == 0 as lifted
 
+        if (tp.touching && timer_elapsed(tp.last_present) > SOLARIS_TP_GAP_MS && tp.have_last &&
+            (uint16_t)(abs((int16_t)(d.xValue - tp.last_x)) + abs((int16_t)(d.yValue - tp.last_y))) > SOLARIS_TP_REANCHOR_PX) {
+            // The finger came back after a short dropout somewhere else: that was a
+            // lift + re-place (repositioning), not a flicker. End the old touch
+            // (no tap, scroll mode ends) and start a new one, so the cursor doesn't
+            // jump and a scroll doesn't carry over into the next swipe.
+            pinnacle_data_t up = {.valid = true};
+            report_mouse_t  dummy = {0};
+            cirque_pinnacle_gestures(&dummy, up);
+            tp.touching = false;
+        }
         if (!tp.touching) {
             tp.touching    = true;
             tp.have_last   = false;
@@ -102,8 +129,12 @@ static report_mouse_t solaris_tp_get_report(report_mouse_t mr) {
                 tp.settle--;
             } else {
                 uint16_t step = abs(dx) + abs(dy);
-                tp.travel     = (tp.travel > UINT16_MAX - step) ? UINT16_MAX : tp.travel + step;
-                if (!suppress) {
+                if (step > SOLARIS_TP_MAX_STEP) {
+                    // Implausible jump in a single sample: sensor glitch, drop it.
+                } else {
+                    tp.travel = (tp.travel > UINT16_MAX - step) ? UINT16_MAX : tp.travel + step;
+                }
+                if (!suppress && step <= SOLARIS_TP_MAX_STEP) {
                     mr.x = CONSTRAIN_HID_XY(dx);
                     mr.y = CONSTRAIN_HID_XY(dy);
                 }
@@ -121,7 +152,7 @@ static report_mouse_t solaris_tp_get_report(report_mouse_t mr) {
         mr.h = mr.v = 0;
 
         uint16_t duration = TIMER_DIFF_16(tp.last_present, tp.touch_start);
-        if (!tp.scrolled && duration < SOLARIS_TP_TAP_TERM && tp.travel < SOLARIS_TP_TAP_MOVE) {
+        if (SOLARIS_TP_TAP_ENABLE && !tp.scrolled && duration < SOLARIS_TP_TAP_TERM && tp.travel < SOLARIS_TP_TAP_MOVE) {
             tp.clicking    = true;
             tp.click_timer = timer_read();
             mr.buttons     = pointing_device_handle_buttons(mr.buttons, true, POINTING_DEVICE_BUTTON1);
