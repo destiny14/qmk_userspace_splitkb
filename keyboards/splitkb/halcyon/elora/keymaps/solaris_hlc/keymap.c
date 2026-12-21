@@ -370,12 +370,14 @@ bool encoder_update_user(uint8_t index, bool clockwise) {
 // ---- Drag scroll: hold DRG_SCR (left thumb) and move on the trackpad to scroll ----
 // Runs on the master (left half), so it is in both firmwares.
 static bool    drag_scrolling = false;
-static int16_t drag_acc_h, drag_acc_v;
+static int16_t  drag_acc_h, drag_acc_v;
+static uint16_t drag_release_timer;
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (keycode == DRG_SCR) {
         drag_scrolling = record->event.pressed;
         drag_acc_h = drag_acc_v = 0;
+        if (!drag_scrolling) drag_release_timer = timer_read();
         return false;
     }
     return true;
@@ -402,6 +404,14 @@ report_mouse_t pointing_device_task_combined_user(report_mouse_t left_report, re
     if (drag_scrolling) {
         left_report  = drag_scroll(left_report);
         right_report = drag_scroll(right_report);
+    }
+    // No tap-to-click while scrolling, nor shortly after releasing the key
+    // (the tap is only recognised once the finger lifts). The trackpad has no
+    // physical buttons, so any button here is a tap; mouse-button keys are
+    // merged in later and are not affected.
+    if (drag_scrolling || timer_elapsed(drag_release_timer) < SOLARIS_DRAG_SCROLL_TAP_GRACE_MS) {
+        left_report.buttons  = 0;
+        right_report.buttons = 0;
     }
     return pointing_device_combine_reports(left_report, right_report);
 }

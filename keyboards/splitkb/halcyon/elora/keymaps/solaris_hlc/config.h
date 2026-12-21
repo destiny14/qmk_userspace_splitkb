@@ -25,5 +25,7 @@
 // Drag scroll (hold DRG_SCR): trackpad px per scroll step. Lower = faster scrolling.
 // Define SOLARIS_DRAG_SCROLL_INVERT to flip the direction.
 #define SOLARIS_DRAG_SCROLL_DIVISOR 24
+// Taps are ignored while DRG_SCR is held and for this long (ms) after release.
+#define SOLARIS_DRAG_SCROLL_TAP_GRACE_MS 250
 
 // Touch filtering / tap tuning: see SOLARIS_TP_* in trackpad.c
