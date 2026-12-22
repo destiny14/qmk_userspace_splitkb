@@ -19,6 +19,8 @@ enum {
 
 enum custom_keycodes {
     DRG_SCR = SAFE_RANGE, // hold: trackpad movement scrolls instead of moving the cursor
+    TP_RCLK, // hold: a tap on the trackpad is a right click
+    TP_MCLK, // hold: a tap on the trackpad is a middle click
 };
 
 // Aliases for readability
@@ -108,7 +110,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
  * |--------+------+------+------+------+------|                              |------+------+------+------+------+--------|
  * |  Bksp  |GUI/A |ALT/S |SFT/D |CTL/F |   G  |                              |   H  |CTL/J |SFT/K |ALT/L |GUI/oe|   ae   |
  * |--------+------+------+------+------+------+-------------.  ,-------------+------+------+------+------+------+--------|
- * |  ____  |   Y  |   X  |   C  |   V  |   B  | F12TD|SFTF12|  |      |      |   N  |   M  |   ,  |   .  |   -  |  ____  |
+ * |  ____  |   Y  |   X  |   C  |   V  |   B  | F12TD|SFTF12|  |MClick|RClick|   N  |   M  |   ,  |   .  |   -  |  ____  |
  * `----------------------+------+------+------+------+------|  |------+------+------+------+------+----------------------'
  *                        |      | ALT+ |  SYM | Enter|Scroll|  | Del  | Space|  NAV |  MEH | HYPER|
  *                        |      | INS  |      |      |      |  |      |      |      |      |      |
@@ -121,7 +123,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      KC_ESC  , KC_1  ,  KC_2   ,  KC_3  ,   KC_4 ,   KC_5 ,                                        KC_6 ,  KC_7 ,  KC_8 ,   KC_9 ,  KC_0 , KC_MINS,
      KC_TAB  , KC_Q  ,  KC_W   ,  KC_E  ,   KC_R ,   KC_T ,                                        KC_Y ,  KC_U ,  KC_I ,   KC_O ,  KC_P , KC_LBRC,
      KC_BSPC , LGUI_A,  LGALT_S,  LSFT_D,  LCTL_F,   KC_G ,                                        KC_H , RCTL_J, RSFT_K,  RALT_L,RGUI_OE, KC_QUOT,
-     KC_NO   , KC_Z  ,  KC_X   ,  KC_C  ,   KC_V ,   KC_B , TD_F12S,SFT_F12,     KC_NO  , KC_NO  , KC_N ,  KC_M ,KC_COMM, KC_DOT ,KC_SLSH, KC_NO,
+     KC_NO   , KC_Z  ,  KC_X   ,  KC_C  ,   KC_V ,   KC_B , TD_F12S,SFT_F12,     TP_MCLK, TP_RCLK, KC_N ,  KC_M ,KC_COMM, KC_DOT ,KC_SLSH, KC_NO,
                                   KC_NO , ALT_INS,    SYM , KC_ENT , DRG_SCR,    KC_DEL , KC_SPC , NAV  , KC_MEH,KC_HYPR,
      KC_MUTE, KC_NO,  KC_NO, KC_NO, KC_NO,                                                                KC_MUTE, KC_NO, KC_NO, KC_NO, KC_NO
     ),
@@ -136,7 +138,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
  * |--------+------+------+------+------+------|                              |------+------+------+------+------+--------|
  * |  Bksp  |CTL/A |ALT/S |SFT/D |GUI/F |   G  |                              |   H  |GUI/J |SFT/K |ALT/L |CTL/oe|   ae   |
  * |--------+------+------+------+------+------+-------------.  ,-------------+------+------+------+------+------+--------|
- * |  ____  |   Y  |   X  |   C  |   V  |   B  | F12TD|SFTF12|  |      |      |   N  |   M  |   ,  |   .  |   -  |  ____  |
+ * |  ____  |   Y  |   X  |   C  |   V  |   B  | F12TD|SFTF12|  |MClick|RClick|   N  |   M  |   ,  |   .  |   -  |  ____  |
  * `----------------------+------+------+------+------+------|  |------+------+------+------+------+----------------------'
  *                        |      | ALT+ |SYMMAC| Enter|Scroll|  | Del  | Space|  NAV |  MEH | HYPER|
  *                        |      | INS  |      |      |      |  |      |      |      |      |      |
@@ -149,7 +151,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      KC_ESC  , KC_1  ,  KC_2   ,  KC_3  ,   KC_4 ,   KC_5 ,                                        KC_6 ,  KC_7 ,  KC_8 ,   KC_9 ,  KC_0 , KC_MINS,
      KC_TAB  , KC_Q  ,  KC_W   ,  KC_E  ,   KC_R ,   KC_T ,                                        KC_Y ,  KC_U ,  KC_I ,   KC_O ,  KC_P , KC_LBRC,
      KC_BSPC , LCTL_A,  LGALT_S,  LSFT_D,  LGUI_F,   KC_G ,                                        KC_H , RGUI_J, RSFT_K,  RALT_L,RCTL_OE, KC_QUOT,
-     KC_NO   , KC_Z  ,  KC_X   ,  KC_C  ,   KC_V ,   KC_B ,  TD_F12S , SFT_F12,      KC_NO  , KC_NO  , KC_N ,  KC_M ,KC_COMM, KC_DOT ,KC_SLSH, KC_NO,
+     KC_NO   , KC_Z  ,  KC_X   ,  KC_C  ,   KC_V ,   KC_B ,  TD_F12S , SFT_F12,      TP_MCLK, TP_RCLK, KC_N ,  KC_M ,KC_COMM, KC_DOT ,KC_SLSH, KC_NO,
                                   KC_NO , ALT_INS, SYMMAC , KC_ENT , DRG_SCR,      KC_DEL , KC_SPC , NAVMAC, KC_MEH,KC_HYPR,
      KC_MUTE, KC_NO,  KC_NO, KC_NO, KC_NO,                                                                KC_MUTE, KC_NO, KC_NO, KC_NO, KC_NO
     ),
@@ -373,6 +375,10 @@ static bool    drag_scrolling = false;
 static int16_t  drag_acc_h, drag_acc_v;
 static uint16_t drag_release_timer;
 
+// ---- Tap modifiers: hold TP_RCLK / TP_MCLK and tap the trackpad for a right / middle click ----
+static bool tap_right_held = false;
+static bool tap_middle_held = false;
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (keycode == DRG_SCR) {
         drag_scrolling = record->event.pressed;
@@ -380,7 +386,30 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         if (!drag_scrolling) drag_release_timer = timer_read();
         return false;
     }
+    if (keycode == TP_RCLK) {
+        tap_right_held = record->event.pressed;
+        return false;
+    }
+    if (keycode == TP_MCLK) {
+        tap_middle_held = record->event.pressed;
+        return false;
+    }
     return true;
+}
+
+// Turns a tap (button 1) into the button selected by the held tap modifier.
+// The button is chosen when the click starts and kept until it ends, so
+// pressing or releasing a modifier mid-click can't change it.
+static uint8_t remap_tap(uint8_t buttons) {
+    static uint8_t tap_button = 0; // 0 = no click in progress
+    if (!(buttons & MOUSE_BTN1)) {
+        tap_button = 0;
+        return buttons;
+    }
+    if (!tap_button) {
+        tap_button = tap_right_held ? MOUSE_BTN2 : tap_middle_held ? MOUSE_BTN3 : MOUSE_BTN1;
+    }
+    return (buttons & ~MOUSE_BTN1) | tap_button;
 }
 
 static report_mouse_t drag_scroll(report_mouse_t r) {
@@ -413,7 +442,9 @@ report_mouse_t pointing_device_task_combined_user(report_mouse_t left_report, re
         left_report.buttons  = 0;
         right_report.buttons = 0;
     }
-    return pointing_device_combine_reports(left_report, right_report);
+    report_mouse_t report = pointing_device_combine_reports(left_report, right_report);
+    report.buttons        = remap_tap(report.buttons);
+    return report;
 }
 
 #ifdef HLC_CIRQUE_TRACKPAD
